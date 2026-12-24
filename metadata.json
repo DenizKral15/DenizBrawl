@@ -1,0 +1,6 @@
+{
+  "name": "DenizBrawl",
+  "description": "3v3 ve Battle Royale arena oyunu, dostluk maçları, kulüp/sohbet, Brawl Pass ve yetkili paneli.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

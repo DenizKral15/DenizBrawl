@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "ServerConfig": {
+      "title": "ServerConfig",
+      "description": "Global server status, maintenance toggle, and first owner assignment",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "maintenanceActive": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "maintenanceActive", "maintenanceMessage", "updatedAt"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Private DenizBrawl ID profile, currencies, progression, inventory, and active session lock",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "email": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "activeSessionId": { "type": "string" },
+        "trophies": { "type": "integer" },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "diamonds": { "type": "integer" },
+        "gold": { "type": "integer" },
+        "gems": { "type": "integer" },
+        "powerPoints": { "type": "integer" },
+        "passXp": { "type": "integer" },
+        "passPremium": { "type": "boolean" },
+        "claimedPassTiers": { "type": "array" },
+        "claimedTrophyMilestones": { "type": "array" },
+        "selectedBrawlerId": { "type": "string" },
+        "unlockedBrawlerIds": { "type": "array" },
+        "brawlerLevels": { "type": "object" },
+        "ownedCosmetics": { "type": "array" },
+        "equippedSkins": { "type": "object" },
+        "equippedPin": { "type": "string" },
+        "equippedSpray": { "type": "string" },
+        "ownedUpgrades": { "type": "array" },
+        "equippedGadgets": { "type": "object" },
+        "equippedStarPowers": { "type": "object" },
+        "equippedHypercharges": { "type": "object" },
+        "equippedBuffies": { "type": "object" },
+        "staffRole": { "type": "string", "enum": ["NONE", "MODERATOR", "MANAGER", "ADMIN", "LEADER", "OWNER"] },
+        "creatorTier": { "type": "string", "enum": ["NORMAL", "MASTER", "LEGEND", "PRO"] },
+        "playerTier": { "type": "string", "enum": ["NOOB", "NORMAL", "PRO"] },
+        "clubId": { "type": "string" },
+        "teamId": { "type": "string" },
+        "tutorialCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "gamerTag", "activeSessionId", "trophies", "level", "diamonds", "gold", "gems", "powerPoints", "staffRole", "creatorTier", "playerTier", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public card without PII for Friends, Clubs, Chat, and Leaderboards",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "trophies": { "type": "integer" },
+        "level": { "type": "integer" },
+        "selectedBrawlerId": { "type": "string" },
+        "staffRole": { "type": "string" },
+        "creatorTier": { "type": "string" },
+        "playerTier": { "type": "string" },
+        "clubId": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "gamerTag", "trophies", "level", "staffRole", "creatorTier", "playerTier", "updatedAt"]
+    },
+    "Punishment": {
+      "title": "Punishment",
+      "description": "Ban, Mute, or Warn enforcement record",
+      "type": "object",
+      "properties": {
+        "targetUid": { "type": "string" },
+        "targetUsername": { "type": "string" },
+        "type": { "type": "string", "enum": ["BAN", "MUTE", "WARN"] },
+        "reason": { "type": "string" },
+        "permanent": { "type": "boolean" },
+        "durationLabel": { "type": "string" },
+        "expiresAtEpochMs": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "acknowledged": { "type": "boolean" },
+        "issuedByUid": { "type": "string" },
+        "issuedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetUid", "type", "reason", "permanent", "durationLabel", "expiresAtEpochMs", "active", "acknowledged", "issuedByUid", "createdAt"]
+    },
+    "FriendEntry": {
+      "title": "FriendEntry",
+      "description": "Friend relationship scoped under player subcollection",
+      "type": "object",
+      "properties": {
+        "friendUid": { "type": "string" },
+        "friendUsername": { "type": "string" },
+        "friendTag": { "type": "string" },
+        "avatarId": { "type": "string" },
+        "trophies": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["friendUid", "friendUsername", "friendTag", "status", "createdAt"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "Player club with leader, description, and member UID list",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "badgeId": { "type": "string" },
+        "leaderUid": { "type": "string" },
+        "leaderName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "memberCount": { "type": "integer" },
+        "totalTrophies": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "leaderUid", "memberUids", "memberCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message for Global, Club, or Team chat channels",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderTag": { "type": "string" },
+        "staffRole": { "type": "string" },
+        "creatorTier": { "type": "string" },
+        "playerTier": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "text", "createdAt"]
+    },
+    "TeamRoom": {
+      "title": "TeamRoom",
+      "description": "3-player team lobby room with selected mode and friendly modifiers",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string" },
+        "leaderUid": { "type": "string" },
+        "modeId": { "type": "string" },
+        "friendly": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "readyMap": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "leaderUid", "modeId", "friendly", "memberUids", "createdAt", "updatedAt"]
+    },
+    "LiveMatch": {
+      "title": "LiveMatch",
+      "description": "Real-time arena telemetry snapshot for staff live match auditing",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "modeId": { "type": "string" },
+        "modeLabel": { "type": "string" },
+        "friendly": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["LIVE", "FINISHED"] },
+        "timeLeftSec": { "type": "integer" },
+        "blueScore": { "type": "integer" },
+        "redScore": { "type": "integer" },
+        "stormRadiusRatio": { "type": "number" },
+        "entitiesSummary": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerName", "modeId", "status", "timeLeftSec", "blueScore", "redScore", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/server_config/{docId}": {
+      "schema": { "$ref": "#/entities/ServerConfig" },
+      "description": "Server status, maintenance flag, and first owner assignment"
+    },
+    "/players/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Private player document keyed by auth UID"
+    },
+    "/players/{uid}/friends/{friendUid}": {
+      "schema": { "$ref": "#/entities/FriendEntry" },
+      "description": "Friends subcollection scoped per player"
+    },
+    "/public_profiles/{uid}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Public player profile cards without PII"
+    },
+    "/punishments/{punishmentId}": {
+      "schema": { "$ref": "#/entities/Punishment" },
+      "description": "Moderation records (BAN, MUTE, WARN)"
+    },
+    "/clubs/{clubId}": {
+      "schema": { "$ref": "#/entities/Club" },
+      "description": "Clubs directory and leadership metadata"
+    },
+    "/clubs/{clubId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Club chat messages"
+    },
+    "/chat_global/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Global chat messages"
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/TeamRoom" },
+      "description": "3-player team lobby rooms"
+    },
+    "/teams/{teamId}/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Team chat messages"
+    },
+    "/live_matches/{matchId}": {
+      "schema": { "$ref": "#/entities/LiveMatch" },
+      "description": "Live match telemetry for staff spectating"
+    }
+  }
+}

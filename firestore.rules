@@ -1,0 +1,386 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isRecentTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+    function validStaffRoles() {
+      return ['NONE', 'MODERATOR', 'MANAGER', 'ADMIN', 'LEADER', 'OWNER'];
+    }
+    function validCreatorTiers() {
+      return ['NORMAL', 'MASTER', 'LEGEND', 'PRO'];
+    }
+    function validPlayerTiers() {
+      return ['NOOB', 'NORMAL', 'PRO'];
+    }
+
+    // --- Role & Ownership Helpers ---
+    function serverConfigExists() {
+      return exists(/databases/$(database)/documents/server_config/status);
+    }
+    function isServerOwner() {
+      return isSignedIn() &&
+        serverConfigExists() &&
+        get(/databases/$(database)/documents/server_config/status).data.ownerUid == request.auth.uid;
+    }
+    function callerHasStaffRole() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/players/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/players/$(request.auth.uid)).data.staffRole in ['MODERATOR', 'MANAGER', 'ADMIN', 'LEADER', 'OWNER'];
+    }
+    function isStaff() {
+      return isServerOwner() || callerHasStaffRole();
+    }
+
+    // --- Validation Helpers ---
+    function isValidServerConfig(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.maintenanceActive is bool &&
+        data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300 &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidPlayerProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 24 &&
+        data.gamerTag is string && data.gamerTag.size() >= 3 && data.gamerTag.size() <= 20 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() <= 64)) &&
+        data.activeSessionId is string && data.activeSessionId.size() >= 1 && data.activeSessionId.size() <= 128 &&
+        data.trophies is int && data.trophies >= 0 && data.trophies <= 1000000 &&
+        data.level is int && data.level >= 1 && data.level <= 999 &&
+        (!('xp' in data) || (data.xp is int && data.xp >= 0)) &&
+        data.diamonds is int && data.diamonds >= 0 && data.diamonds <= 100000000 &&
+        data.gold is int && data.gold >= 0 && data.gold <= 100000000 &&
+        data.gems is int && data.gems >= 0 && data.gems <= 100000000 &&
+        data.powerPoints is int && data.powerPoints >= 0 && data.powerPoints <= 100000000 &&
+        (!('passXp' in data) || (data.passXp is int && data.passXp >= 0)) &&
+        (!('passPremium' in data) || data.passPremium is bool) &&
+        (!('claimedPassTiers' in data) || (data.claimedPassTiers is list && data.claimedPassTiers.size() <= 100)) &&
+        (!('claimedTrophyMilestones' in data) || (data.claimedTrophyMilestones is list && data.claimedTrophyMilestones.size() <= 100)) &&
+        (!('selectedBrawlerId' in data) || (data.selectedBrawlerId is string && data.selectedBrawlerId.size() <= 40)) &&
+        (!('unlockedBrawlerIds' in data) || (data.unlockedBrawlerIds is list && data.unlockedBrawlerIds.size() <= 50)) &&
+        (!('brawlerLevels' in data) || data.brawlerLevels is map) &&
+        (!('ownedCosmetics' in data) || (data.ownedCosmetics is list && data.ownedCosmetics.size() <= 200)) &&
+        (!('equippedSkins' in data) || data.equippedSkins is map) &&
+        (!('equippedPin' in data) || (data.equippedPin is string && data.equippedPin.size() <= 64)) &&
+        (!('equippedSpray' in data) || (data.equippedSpray is string && data.equippedSpray.size() <= 64)) &&
+        (!('ownedUpgrades' in data) || (data.ownedUpgrades is list && data.ownedUpgrades.size() <= 300)) &&
+        (!('equippedGadgets' in data) || data.equippedGadgets is map) &&
+        (!('equippedStarPowers' in data) || data.equippedStarPowers is map) &&
+        (!('equippedHypercharges' in data) || data.equippedHypercharges is map) &&
+        (!('equippedBuffies' in data) || data.equippedBuffies is map) &&
+        data.staffRole in validStaffRoles() &&
+        data.creatorTier in validCreatorTiers() &&
+        data.playerTier in validPlayerTiers() &&
+        (!('clubId' in data) || (data.clubId is string && data.clubId.size() <= 128)) &&
+        (!('teamId' in data) || (data.teamId is string && data.teamId.size() <= 128)) &&
+        (!('tutorialCompleted' in data) || data.tutorialCompleted is bool) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 24 &&
+        data.gamerTag is string && data.gamerTag.size() >= 3 && data.gamerTag.size() <= 20 &&
+        (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() <= 64)) &&
+        data.trophies is int && data.trophies >= 0 && data.trophies <= 1000000 &&
+        data.level is int && data.level >= 1 && data.level <= 999 &&
+        (!('selectedBrawlerId' in data) || (data.selectedBrawlerId is string && data.selectedBrawlerId.size() <= 40)) &&
+        data.staffRole in validStaffRoles() &&
+        data.creatorTier in validCreatorTiers() &&
+        data.playerTier in validPlayerTiers() &&
+        (!('clubId' in data) || (data.clubId is string && data.clubId.size() <= 128)) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidPunishment(data) {
+      return data.targetUid is string && data.targetUid.size() >= 1 && data.targetUid.size() <= 128 &&
+        (!('targetUsername' in data) || (data.targetUsername is string && data.targetUsername.size() <= 40)) &&
+        data.type in ['BAN', 'MUTE', 'WARN'] &&
+        data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 240 &&
+        data.permanent is bool &&
+        data.durationLabel is string && data.durationLabel.size() <= 60 &&
+        data.expiresAtEpochMs is int && data.expiresAtEpochMs >= 0 &&
+        data.active is bool &&
+        data.acknowledged is bool &&
+        data.issuedByUid is string && data.issuedByUid.size() >= 1 && data.issuedByUid.size() <= 128 &&
+        (!('issuedByName' in data) || (data.issuedByName is string && data.issuedByName.size() <= 40)) &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidFriendEntry(data) {
+      return data.friendUid is string && data.friendUid.size() >= 1 && data.friendUid.size() <= 128 &&
+        data.friendUsername is string && data.friendUsername.size() >= 1 && data.friendUsername.size() <= 40 &&
+        data.friendTag is string && data.friendTag.size() >= 1 && data.friendTag.size() <= 24 &&
+        (!('avatarId' in data) || (data.avatarId is string && data.avatarId.size() <= 64)) &&
+        (!('trophies' in data) || (data.trophies is int && data.trophies >= 0)) &&
+        data.status in ['PENDING', 'ACCEPTED'] &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidClub(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 32 &&
+        data.description is string && data.description.size() <= 240 &&
+        (!('badgeId' in data) || (data.badgeId is string && data.badgeId.size() <= 40)) &&
+        data.leaderUid is string && data.leaderUid.size() >= 1 && data.leaderUid.size() <= 128 &&
+        (!('leaderName' in data) || (data.leaderName is string && data.leaderName.size() <= 40)) &&
+        data.memberUids is list && data.memberUids.size() <= 50 &&
+        (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        data.memberCount is int && data.memberCount >= 0 && data.memberCount <= 50 &&
+        (!('totalTrophies' in data) || (data.totalTrophies is int && data.totalTrophies >= 0)) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 32 &&
+        (!('senderTag' in data) || (data.senderTag is string && data.senderTag.size() <= 24)) &&
+        (!('staffRole' in data) || data.staffRole in validStaffRoles()) &&
+        (!('creatorTier' in data) || data.creatorTier in validCreatorTiers()) &&
+        (!('playerTier' in data) || data.playerTier in validPlayerTiers()) &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+        isRecentTimestamp(data.createdAt);
+    }
+
+    function isValidTeamRoom(data) {
+      return data.code is string && data.code.size() >= 3 && data.code.size() <= 12 &&
+        data.leaderUid is string && data.leaderUid.size() >= 1 && data.leaderUid.size() <= 128 &&
+        data.modeId is string && data.modeId.size() >= 1 && data.modeId.size() <= 40 &&
+        data.friendly is bool &&
+        data.memberUids is list && data.memberUids.size() <= 3 &&
+        (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        (!('memberNames' in data) || data.memberNames is map) &&
+        (!('readyMap' in data) || data.readyMap is map) &&
+        isRecentTimestamp(data.createdAt) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    function isValidLiveMatch(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 32 &&
+        data.modeId is string && data.modeId.size() >= 1 && data.modeId.size() <= 40 &&
+        (!('modeLabel' in data) || (data.modeLabel is string && data.modeLabel.size() <= 48)) &&
+        (!('friendly' in data) || data.friendly is bool) &&
+        data.status in ['LIVE', 'FINISHED'] &&
+        data.timeLeftSec is int && data.timeLeftSec >= 0 && data.timeLeftSec <= 600 &&
+        data.blueScore is int && data.blueScore >= 0 && data.blueScore <= 100000 &&
+        data.redScore is int && data.redScore >= 0 && data.redScore <= 100000 &&
+        (!('stormRadiusRatio' in data) || (data.stormRadiusRatio is number && data.stormRadiusRatio >= 0 && data.stormRadiusRatio <= 1.5)) &&
+        (!('entitiesSummary' in data) || (data.entitiesSummary is string && data.entitiesSummary.size() <= 4000)) &&
+        isRecentTimestamp(data.updatedAt);
+    }
+
+    // --- /server_config/{docId} ---
+    // Readable by signed-in users for maintenance status check.
+    // First signed-in user can claim status doc as Owner; only Owner/Staff can toggle maintenance.
+    match /server_config/{docId} {
+      allow get: if isSignedIn() && isValidId(docId);
+      allow create: if isSignedIn() &&
+        docId == 'status' &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().keys().hasAll(['ownerUid', 'maintenanceActive', 'maintenanceMessage', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerUid', 'maintenanceActive', 'maintenanceMessage', 'updatedAt']) &&
+        isValidServerConfig(incoming());
+      allow update: if isSignedIn() &&
+        docId == 'status' &&
+        isValidServerConfig(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['maintenanceActive', 'maintenanceMessage', 'updatedAt']) &&
+        isStaff();
+      allow delete: if false;
+    }
+
+    // --- /players/{uid} ---
+    // Strict owner isolation (contains PII email), plus staff access for Admin Panel.
+    match /players/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isStaff());
+      allow list: if isSignedIn() && isStaff();
+
+      allow create: if isSignedIn() &&
+        isValidId(uid) &&
+        request.auth.uid == uid &&
+        incoming().userId == request.auth.uid &&
+        isValidPlayerProfile(incoming()) &&
+        (
+          (incoming().staffRole == 'OWNER' && (!serverConfigExists() || isServerOwner())) ||
+          (incoming().staffRole == 'NONE')
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(uid) &&
+        isValidPlayerProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isStaff() ||
+          (
+            request.auth.uid == uid &&
+            (isServerOwner() || incoming().staffRole == existing().staffRole)
+          )
+        );
+
+      allow delete: if false;
+
+      // Friends subcollection scoped to owner UID
+      match /friends/{friendUid} {
+        allow get: if isSignedIn() && isValidId(uid) && isValidId(friendUid) && (request.auth.uid == uid || isStaff());
+        allow list: if isSignedIn() && (request.auth.uid == uid || isStaff());
+        allow create: if isSignedIn() && isValidId(uid) && isValidId(friendUid) &&
+          (request.auth.uid == uid || request.auth.uid == friendUid) &&
+          isValidFriendEntry(incoming());
+        allow update: if isSignedIn() && isValidId(uid) && isValidId(friendUid) &&
+          (request.auth.uid == uid || isStaff()) &&
+          isValidFriendEntry(incoming()) &&
+          incoming().friendUid == existing().friendUid &&
+          incoming().createdAt == existing().createdAt;
+        allow delete: if isSignedIn() && isValidId(uid) && isValidId(friendUid) &&
+          (request.auth.uid == uid || request.auth.uid == friendUid || isStaff());
+      }
+    }
+
+    // --- /public_profiles/{uid} ---
+    // No PII (no email). Readable for Friends, Clubs, Chat, Leaderboards.
+    match /public_profiles/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if isSignedIn() && resource.data.userId is string;
+      allow create: if isSignedIn() && isValidId(uid) &&
+        request.auth.uid == uid &&
+        incoming().userId == request.auth.uid &&
+        isValidPublicProfile(incoming());
+      allow update: if isSignedIn() && isValidId(uid) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        (request.auth.uid == uid || isStaff());
+      allow delete: if false;
+    }
+
+    // --- /punishments/{punishmentId} ---
+    // Target can read/list their own punishments and acknowledge WARN/MUTE popup.
+    // Staff can create/read/list/deactivate any punishment.
+    match /punishments/{punishmentId} {
+      allow get: if isSignedIn() && isValidId(punishmentId) &&
+        (existing().targetUid == request.auth.uid || isStaff());
+      allow list: if isSignedIn() &&
+        (resource.data.targetUid == request.auth.uid || isStaff());
+      allow create: if isSignedIn() && isValidId(punishmentId) &&
+        isStaff() &&
+        incoming().issuedByUid == request.auth.uid &&
+        isValidPunishment(incoming());
+      allow update: if isSignedIn() && isValidId(punishmentId) &&
+        isValidPunishment(incoming()) &&
+        incoming().targetUid == existing().targetUid &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isStaff() ||
+          (
+            existing().targetUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(punishmentId) && isStaff();
+    }
+
+    // --- /clubs/{clubId} & messages ---
+    match /clubs/{clubId} {
+      allow get: if isSignedIn() && isValidId(clubId);
+      allow list: if isSignedIn() && resource.data.memberCount is int;
+      allow create: if isSignedIn() && isValidId(clubId) &&
+        incoming().leaderUid == request.auth.uid &&
+        isValidClub(incoming());
+      allow update: if isSignedIn() && isValidId(clubId) &&
+        isValidClub(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isStaff() ||
+          existing().leaderUid == request.auth.uid ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberCount', 'totalTrophies', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(clubId) && (isStaff() || existing().leaderUid == request.auth.uid);
+
+      match /messages/{msgId} {
+        allow get: if isSignedIn() && isValidId(clubId) && isValidId(msgId);
+        allow list: if isSignedIn() && resource.data.senderUid is string;
+        allow create: if isSignedIn() && isValidId(clubId) && isValidId(msgId) &&
+          incoming().senderUid == request.auth.uid &&
+          isValidChatMessage(incoming());
+        allow update, delete: if isSignedIn() && isValidId(clubId) && isValidId(msgId) &&
+          (isStaff() || existing().senderUid == request.auth.uid);
+      }
+    }
+
+    // --- /chat_global/{msgId} ---
+    match /chat_global/{msgId} {
+      allow get: if isSignedIn() && isValidId(msgId);
+      allow list: if isSignedIn() && resource.data.senderUid is string;
+      allow create: if isSignedIn() && isValidId(msgId) &&
+        incoming().senderUid == request.auth.uid &&
+        isValidChatMessage(incoming());
+      allow update, delete: if isSignedIn() && isValidId(msgId) &&
+        (isStaff() || existing().senderUid == request.auth.uid);
+    }
+
+    // --- /teams/{teamId} & messages ---
+    match /teams/{teamId} {
+      allow get: if isSignedIn() && isValidId(teamId);
+      allow list: if isSignedIn() && resource.data.leaderUid is string;
+      allow create: if isSignedIn() && isValidId(teamId) &&
+        incoming().leaderUid == request.auth.uid &&
+        isValidTeamRoom(incoming());
+      allow update: if isSignedIn() && isValidId(teamId) &&
+        isValidTeamRoom(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isStaff() ||
+          existing().leaderUid == request.auth.uid ||
+          request.auth.uid in existing().memberUids ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'readyMap', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(teamId) && (isStaff() || existing().leaderUid == request.auth.uid);
+
+      match /messages/{msgId} {
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(msgId);
+        allow list: if isSignedIn() && resource.data.senderUid is string;
+        allow create: if isSignedIn() && isValidId(teamId) && isValidId(msgId) &&
+          incoming().senderUid == request.auth.uid &&
+          isValidChatMessage(incoming());
+        allow update, delete: if isSignedIn() && isValidId(teamId) && isValidId(msgId) &&
+          (isStaff() || existing().senderUid == request.auth.uid);
+      }
+    }
+
+    // --- /live_matches/{matchId} ---
+    match /live_matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId);
+      allow list: if isSignedIn() && (resource.data.status == 'LIVE' || resource.data.ownerUid == request.auth.uid || isStaff());
+      allow create: if isSignedIn() && isValidId(matchId) &&
+        incoming().ownerUid == request.auth.uid &&
+        isValidLiveMatch(incoming());
+      allow update: if isSignedIn() && isValidId(matchId) &&
+        isValidLiveMatch(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        (existing().ownerUid == request.auth.uid || isStaff());
+      allow delete: if isSignedIn() && isValidId(matchId) && (existing().ownerUid == request.auth.uid || isStaff());
+    }
+  }
+}
